@@ -1,1 +1,17 @@
+# Maven build output
+target/
+!.mvn/wrapper/maven-wrapper.jar
 
+# STS / Eclipse & IntelliJ IDE metadata
+.settings/
+.classpath
+.project
+.factorypath
+.idea/
+*.iml
+.vscode/
+
+# Local uploaded photos, logs, and secrets
+uploads/
+*.log
+.env
