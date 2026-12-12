@@ -8,23 +8,45 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+@Repository
 public interface ComplaintRepository extends JpaRepository<Complaint, Long>, JpaSpecificationExecutor<Complaint> {
 
+    // --- Base & Shared Queries ---
     Optional<Complaint> findByTicketNo(String ticketNo);
 
     Page<Complaint> findByCitizenEmailOrderByIdDesc(String email, Pageable pageable);
 
     List<Complaint> findByEngineerIdOrderByIdDesc(Long engineerId);
 
-    List<Complaint> findByWardIdOrderByIdDesc(Long wardId);
-
-    List<Complaint> findByWardIdAndStatusOrderByIdDesc(Long wardId, ComplaintStatus status);
-
     @Query("SELECT c FROM Complaint c WHERE c.slaDeadline < :now AND c.status NOT IN ('RESOLVED', 'CLOSED')")
     List<Complaint> findOverdueUnresolved(@Param("now") LocalDateTime now);
+
+    // --- Member 3: Supervisor Analytics & Queue Filtering ---
+    long countByStatusNotIn(List<ComplaintStatus> statuses);
+
+    long countByStatus(ComplaintStatus status);
+
+    @Query("SELECT COUNT(c) FROM Complaint c WHERE c.slaDeadline < :now AND c.status NOT IN ('RESOLVED', 'CLOSED')")
+    long countOverdueUnresolved(@Param("now") LocalDateTime now);
+
+    @Query("SELECT c.category.categoryName, COUNT(c) FROM Complaint c GROUP BY c.category.categoryName")
+    List<Object[]> countComplaintsByCategory();
+
+    @Query("SELECT c FROM Complaint c WHERE " +
+           "(:status IS NULL OR c.status = :status) AND " +
+           "(:wardId IS NULL OR c.ward.id = :wardId) AND " +
+           "(:categoryId IS NULL OR c.category.id = :categoryId) AND " +
+           "(:overdueOnly = false OR (c.slaDeadline < :now AND c.status NOT IN ('RESOLVED', 'CLOSED'))) " +
+           "ORDER BY c.escalated DESC, c.createdAt DESC")
+    List<Complaint> findFilteredQueue(@Param("status") ComplaintStatus status,
+                                      @Param("wardId") Long wardId,
+                                      @Param("categoryId") Long categoryId,
+                                      @Param("overdueOnly") boolean overdueOnly,
+                                      @Param("now") LocalDateTime now);
 }
