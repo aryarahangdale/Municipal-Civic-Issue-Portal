@@ -84,12 +84,13 @@ INSERT IGNORE INTO categories (id, category_name, default_sla_hours) VALUES
 (3, 'Water Pipe Leakage', 12),
 (4, 'Missed Waste Collection', 24);
 
--- Sample Users (Password for all accounts: pass@123)
+
+-- Sample Users (Password for all accounts: pass123)
 INSERT IGNORE INTO users (id, email, password_hash, full_name, phone, role, ward_id) VALUES
-(1, 'citizen@test.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Citizen Demo', '9876543210', 'CITIZEN', NULL),
-(2, 'supervisor@test.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Ward Supervisor', '9876543211', 'SUPERVISOR', 1),
-(3, 'engineer@test.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Field Engineer', '9876543212', 'ENGINEER', 1),
-(4, 'system@local', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'System SLA Bot', '0000000000', 'SUPERVISOR', NULL);
+(1, 'citizen@test.com', '$2a$10$8.UnVuG9HHgffUDAlk8qfOuVGkqRzgVymGe07xd00DMxs.AQubh4a', 'Citizen Demo', '9876543210', 'CITIZEN', NULL),
+(2, 'supervisor@test.com', '$2a$10$8.UnVuG9HHgffUDAlk8qfOuVGkqRzgVymGe07xd00DMxs.AQubh4a', 'Ward Supervisor', '9876543211', 'SUPERVISOR', 1),
+(3, 'engineer@test.com', '$2a$10$8.UnVuG9HHgffUDAlk8qfOuVGkqRzgVymGe07xd00DMxs.AQubh4a', 'Field Engineer', '9876543212', 'ENGINEER', 1),
+(4, 'system@local', '$2a$10$8.UnVuG9HHgffUDAlk8qfOuVGkqRzgVymGe07xd00DMxs.AQubh4a', 'System SLA Bot', '0000000000', 'SUPERVISOR', NULL);
 
 -- Sample Ticket
 INSERT IGNORE INTO complaints (id, ticket_no, citizen_id, ward_id, category_id, engineer_id, landmark, description, status, priority, sla_deadline, created_at, escalated) VALUES
