@@ -32,7 +32,8 @@ public class SupervisorService {
         LocalDateTime now = LocalDateTime.now();
         long openCount = complaintRepo.countByStatusNotIn(List.of(ComplaintStatus.RESOLVED, ComplaintStatus.CLOSED));
         long pendingReviewCount = complaintRepo.countByStatus(ComplaintStatus.PENDING_SUPERVISOR_REVIEW);
-        long resolvedCount = complaintRepo.countByStatus(ComplaintStatus.RESOLVED) + complaintRepo.countByStatus(ComplaintStatus.CLOSED);
+        long resolvedCount = complaintRepo.countByStatus(ComplaintStatus.RESOLVED)
+                + complaintRepo.countByStatus(ComplaintStatus.CLOSED);
         long slaBreachCount = complaintRepo.countOverdueUnresolved(now);
 
         List<Complaint> resolvedList = complaintRepo.findAll().stream()
@@ -46,6 +47,8 @@ public class SupervisorService {
                         .orElse(0.0);
 
         Map<String, Object> metrics = new HashMap<>();
+        metrics.put("totalComplaints", complaintRepo.count());
+        metrics.put("escalatedCount", slaBreachCount);
         metrics.put("openCount", openCount);
         metrics.put("pendingReviewCount", pendingReviewCount);
         metrics.put("resolvedCount", resolvedCount);
@@ -69,12 +72,16 @@ public class SupervisorService {
     }
 
     @Transactional
-    public void assignEngineer(Long complaintId, Long engineerId, User supervisor, String remarks) {
+    public void assignEngineer(Long complaintId, Long engineerId, Priority priority,
+                               User supervisor, String remarks) {
         requireSupervisor(supervisor);
         Complaint complaint = getComplaintById(complaintId);
 
         if (complaint.getStatus() != ComplaintStatus.SUBMITTED && complaint.getStatus() != ComplaintStatus.REOPENED) {
             throw new IllegalStateException("Engineer can only be assigned when status is SUBMITTED or REOPENED.");
+        }
+        if (priority == null) {
+            throw new IllegalArgumentException("Please select a priority.");
         }
         User engineer = userRepo.findById(engineerId)
                 .filter(u -> u.getRole() == Role.ENGINEER)
@@ -82,6 +89,7 @@ public class SupervisorService {
 
         ComplaintStatus oldStatus = complaint.getStatus();
         complaint.setEngineer(engineer);
+        complaint.setPriority(complaint.isEscalated() ? Priority.CRITICAL : priority);
         complaint.setStatus(ComplaintStatus.ASSIGNED);
         complaintRepo.save(complaint);
 

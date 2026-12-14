@@ -19,6 +19,13 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.security.Principal;
 
+
+import com.municipal.redressal.dto.ComplaintDTO;
+import com.municipal.redressal.entity.Complaint;
+import com.municipal.redressal.entity.ComplaintStatus;
+import com.municipal.redressal.entity.FeedbackDecision;
+import com.municipal.redressal.entity.User;
+
 @Controller
 @RequestMapping("/citizen")
 public class CitizenController {
@@ -49,11 +56,17 @@ public class CitizenController {
                 .orElseThrow(() -> new IllegalStateException("Logged-in user not found"));
     }
 
+   
     @GetMapping("/my-tickets")
     public String myTickets(@RequestParam(defaultValue = "0") int page,
+                            @RequestParam(required = false) ComplaintStatus status,
+                            @RequestParam(required = false) String keyword,
                             Principal principal,
                             Model model) {
-        model.addAttribute("ticketPage", citizenService.getCitizenTickets(principal.getName(), page, 10));
+        model.addAttribute("ticketPage", citizenService.getCitizenTickets(principal.getName(), status, keyword, page, 10));
+        model.addAttribute("statuses", ComplaintStatus.values());
+        model.addAttribute("selectedStatus", status);
+        model.addAttribute("keyword", keyword);
         return "citizen/my-tickets";
     }
 

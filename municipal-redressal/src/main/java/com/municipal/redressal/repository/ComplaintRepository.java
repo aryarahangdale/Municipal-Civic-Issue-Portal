@@ -37,6 +37,15 @@ public interface ComplaintRepository extends JpaRepository<Complaint, Long>, Jpa
 
     @Query("SELECT c.category.categoryName, COUNT(c) FROM Complaint c GROUP BY c.category.categoryName")
     List<Object[]> countComplaintsByCategory();
+    
+    @Query("SELECT c FROM Complaint c WHERE c.citizen.email = :email AND " +
+            "(:status IS NULL OR c.status = :status) AND " +
+            "(:keyword IS NULL OR :keyword = '' OR LOWER(c.ticketNo) LIKE LOWER(CONCAT('%', :keyword, '%')) OR LOWER(c.landmark) LIKE LOWER(CONCAT('%', :keyword, '%'))) " +
+            "ORDER BY c.id DESC")
+     Page<Complaint> searchCitizenTickets(@Param("email") String email,
+                                          @Param("status") ComplaintStatus status,
+                                          @Param("keyword") String keyword,
+                                          Pageable pageable);
 
     @Query("SELECT c FROM Complaint c WHERE " +
            "(:status IS NULL OR c.status = :status) AND " +

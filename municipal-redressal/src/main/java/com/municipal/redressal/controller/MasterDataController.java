@@ -95,9 +95,28 @@ public class MasterDataController {
         return "redirect:/supervisor/categories";
     }
 
-    
+    // --- ENTITY 3: STAFF (SUPERVISOR & ENGINEER) MANAGEMENT ---
+    @GetMapping("/staff")
+    public String listStaff(Model model) {
+        model.addAttribute("staffList", masterService.getStaffUsers());
+        model.addAttribute("wards", masterService.getAllWards());
+        return "supervisor/staff";
+    }
 
-   
-   
-   
+    @PostMapping("/staff/create")
+    public String createStaff(@RequestParam String fullName,
+                              @RequestParam String email,
+                              @RequestParam(required = false) String phone,
+                              @RequestParam String password,
+                              @RequestParam Role role,
+                              @RequestParam(required = false) Long wardId,
+                              RedirectAttributes ra) {
+        try {
+            masterService.createStaffUser(fullName, email, phone, password, role, wardId);
+            ra.addFlashAttribute("success", role + " account created successfully!");
+        } catch (Exception e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/supervisor/staff";
+    }
 }

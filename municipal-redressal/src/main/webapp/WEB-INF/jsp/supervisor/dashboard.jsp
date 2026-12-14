@@ -16,6 +16,7 @@
         <a href="${pageContext.request.contextPath}/supervisor/wards" class="btn btn-outline-light btn-sm">Manage Wards</a>
         <a href="${pageContext.request.contextPath}/supervisor/complaints" class="btn btn-warning btn-sm fw-semibold">Complaint Queue</a>
         <a href="${pageContext.request.contextPath}/supervisor/categories" class="btn btn-outline-light btn-sm">Manage Categories</a>
+        <a href="${pageContext.request.contextPath}/supervisor/staff" class="btn btn-outline-info btn-sm">Manage Staff</a>
         <form method="post" action="${pageContext.request.contextPath}/logout" class="d-inline">
             <c:if test="${_csrf != null}">
                 <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}"/>
@@ -153,7 +154,7 @@
                                     </td>
                                     <td>
                                         <span class="badge ${item.priority == 'CRITICAL' ? 'bg-danger' : (item.priority == 'HIGH' ? 'bg-warning text-dark' : 'bg-secondary')}">
-                                            ${item.priority}
+                                            ${item.priority != null ? item.priority : 'Unassigned'}
                                         </span>
                                     </td>
                                     <td>${item.slaDeadline}</td>

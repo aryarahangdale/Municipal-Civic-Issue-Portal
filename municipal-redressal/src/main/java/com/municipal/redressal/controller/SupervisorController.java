@@ -94,7 +94,8 @@ public class SupervisorController {
                                  Principal principal,
                                  RedirectAttributes ra) {
         try {
-            supervisorService.assignEngineer(id, form.getEngineerId(), getCurrentUser(principal), form.getRemarks());
+            supervisorService.assignEngineer(id, form.getEngineerId(), form.getPriority(),
+                    getCurrentUser(principal), form.getRemarks());
             ra.addFlashAttribute("success", "Engineer assigned successfully.");
         } catch (Exception e) {
             ra.addFlashAttribute("error", e.getMessage());

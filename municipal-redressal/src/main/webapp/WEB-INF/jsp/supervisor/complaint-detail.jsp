@@ -21,13 +21,14 @@
         <div class="card-body">
             <p><strong>Ward:</strong> ${complaint.ward.wardCode} (${complaint.ward.zoneName}) | <strong>Landmark:</strong> ${complaint.landmark}</p>
             <p><strong>Citizen:</strong> ${complaint.citizen.fullName} | <strong>Assigned Engineer:</strong> ${complaint.engineer != null ? complaint.engineer.fullName : 'None'}</p>
+            <p><strong>Priority:</strong> ${complaint.priority != null ? complaint.priority : 'Not assigned'}</p>
             <p><strong>Description:</strong> ${complaint.description}</p>
             <c:if test="${not empty complaint.initialPhotoPath}">
                 <p><strong>Citizen Photo:</strong><br><img src="${pageContext.request.contextPath}${complaint.initialPhotoPath}" style="max-height:200px" class="img-thumbnail"/></p>
             </c:if>
             <c:if test="${feedback != null}">
                 <div class="alert alert-info mt-3 mb-0">
-                    <strong>Citizen Satisfaction Feedback:</strong> ${feedback.decision} — "${feedback.comments}"
+                    <strong>Citizen Satisfaction Feedback:</strong> ${feedback.decision} - "${feedback.comments}"
                 </div>
             </c:if>
         </div>
@@ -39,13 +40,22 @@
             <div class="card-header bg-primary text-white">Assign Field Engineer</div>
             <div class="card-body">
                 <form method="post" action="${pageContext.request.contextPath}/supervisor/complaints/${complaint.id}/assign">
-                    <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}"/>
                     <div class="mb-3">
                         <label class="form-label">Select Engineer</label>
                         <select name="engineerId" class="form-select" required>
                             <c:forEach var="eng" items="${engineers}">
                                 <option value="${eng.id}">${eng.fullName} (${eng.email})</option>
                             </c:forEach>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Priority</label>
+                        <select name="priority" class="form-select" required>
+                            <option value="">-- Select Priority --</option>
+                            <option value="LOW">LOW</option>
+                            <option value="MEDIUM">MEDIUM</option>
+                            <option value="HIGH">HIGH</option>
+                            <option value="CRITICAL">CRITICAL</option>
                         </select>
                     </div>
                     <div class="mb-3">
@@ -66,7 +76,6 @@
                     <div class="card-header bg-success text-white">Approve Repair</div>
                     <div class="card-body">
                         <form method="post" action="${pageContext.request.contextPath}/supervisor/complaints/${complaint.id}/approve">
-                            <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}"/>
                             <div class="mb-3">
                                 <label class="form-label">Approval Remarks (Optional)</label>
                                 <textarea name="remarks" class="form-control" rows="2"></textarea>
@@ -81,7 +90,6 @@
                     <div class="card-header bg-danger text-white">Reject Work (Send Back for Rework)</div>
                     <div class="card-body">
                         <form method="post" action="${pageContext.request.contextPath}/supervisor/complaints/${complaint.id}/reject">
-                            <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}"/>
                             <div class="mb-3">
                                 <label class="form-label">Rejection Reason (Required)</label>
                                 <textarea name="remarks" class="form-control" rows="2" required placeholder="Explain what still needs fixing..."></textarea>
@@ -103,7 +111,6 @@
                         <div class="card-header bg-secondary text-white">Close Ticket</div>
                         <div class="card-body">
                             <form method="post" action="${pageContext.request.contextPath}/supervisor/complaints/${complaint.id}/close">
-                                <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}"/>
                                 <div class="mb-3">
                                     <label class="form-label">Closure Note (Optional)</label>
                                     <input type="text" name="remarks" class="form-control"/>
@@ -119,7 +126,6 @@
                     <div class="card-header bg-warning">Independent Supervisor Reopen</div>
                     <div class="card-body">
                         <form method="post" action="${pageContext.request.contextPath}/supervisor/complaints/${complaint.id}/reopen">
-                            <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}"/>
                             <div class="mb-3">
                                 <label class="form-label">Reopen Reason (Required)</label>
                                 <input type="text" name="remarks" class="form-control" required placeholder="Reason for reopening..."/>

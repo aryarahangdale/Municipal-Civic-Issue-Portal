@@ -78,9 +78,10 @@ public class CitizenComplaintService {
         return saved;
     }
 
-    public Page<Complaint> getCitizenTickets(String email, int page, int size) {
-        return complaintRepo.findByCitizenEmailOrderByIdDesc(
-                email, PageRequest.of(page, size));
+    
+    public Page<Complaint> getCitizenTickets(String email, ComplaintStatus status, String keyword, int page, int size) {
+        String cleanKeyword = (keyword != null && !keyword.isBlank()) ? keyword.trim() : null;
+        return complaintRepo.searchCitizenTickets(email, status, cleanKeyword, PageRequest.of(page, size));
     }
 
     public Complaint getOwnedComplaint(Long complaintId, User citizen) {
