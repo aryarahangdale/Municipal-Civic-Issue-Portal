@@ -11,6 +11,8 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.security.Principal;
+
 @Controller
 @RequestMapping("/supervisor")
 public class MasterDataController {
@@ -95,27 +97,42 @@ public class MasterDataController {
         return "redirect:/supervisor/categories";
     }
 
-    // --- ENTITY 3: STAFF (SUPERVISOR & ENGINEER) MANAGEMENT ---
+    // --- ENTITY 3: STAFF (SUPERVISOR & ENGINEER) CRUD ---
     @GetMapping("/staff")
-    public String listStaff(Model model) {
+    public String listStaff(@RequestParam(required = false) Long editId, Model model) {
         model.addAttribute("staffList", masterService.getStaffUsers());
         model.addAttribute("wards", masterService.getAllWards());
+        if (editId != null) {
+            model.addAttribute("staffForm", masterService.getStaffById(editId));
+        }
         return "supervisor/staff";
     }
 
-    @PostMapping("/staff/create")
-    public String createStaff(@RequestParam String fullName,
-                              @RequestParam String email,
-                              @RequestParam(required = false) String phone,
-                              @RequestParam String password,
-                              @RequestParam Role role,
-                              @RequestParam(required = false) Long wardId,
-                              RedirectAttributes ra) {
+    @PostMapping("/staff/save")
+    public String saveStaff(@RequestParam(required = false) Long id,
+                            @RequestParam String fullName,
+                            @RequestParam String email,
+                            @RequestParam(required = false) String phone,
+                            @RequestParam(required = false) String password,
+                            @RequestParam Role role,
+                            @RequestParam(required = false) Long wardId,
+                            RedirectAttributes ra) {
         try {
-            masterService.createStaffUser(fullName, email, phone, password, role, wardId);
-            ra.addFlashAttribute("success", role + " account created successfully!");
+            masterService.saveStaffUser(id, fullName, email, phone, password, role, wardId);
+            ra.addFlashAttribute("success", (id != null ? "Updated " : "Created ") + role + " account successfully!");
         } catch (Exception e) {
             ra.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/supervisor/staff";
+    }
+
+    @PostMapping("/staff/{id}/delete")
+    public String deleteStaff(@PathVariable Long id, Principal principal, RedirectAttributes ra) {
+        try {
+            masterService.deleteStaffUser(id, principal.getName());
+            ra.addFlashAttribute("success", "Staff account deleted.");
+        } catch (Exception e) {
+            ra.addFlashAttribute("error", "Cannot delete staff account (may be assigned to complaints or audit logs).");
         }
         return "redirect:/supervisor/staff";
     }

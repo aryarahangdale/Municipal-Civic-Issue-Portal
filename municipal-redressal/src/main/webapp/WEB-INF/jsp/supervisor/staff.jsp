@@ -21,33 +21,43 @@
     <c:if test="${not empty error}"><div class="alert alert-danger">${error}</div></c:if>
 
     <div class="card mb-4 shadow-sm">
-        <div class="card-header bg-dark text-white fw-bold">Add New Supervisor or Field Engineer</div>
+        <div class="card-header bg-dark text-white fw-bold">
+            ${staffForm != null ? 'Edit Staff Member' : 'Add New Supervisor or Field Engineer'}
+        </div>
         <div class="card-body">
-            <form method="post" action="${pageContext.request.contextPath}/supervisor/staff/create" class="row g-3">
+            <form method="post" action="${pageContext.request.contextPath}/supervisor/staff/save" class="row g-3">
                 <c:if test="${_csrf != null}">
                     <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}"/>
                 </c:if>
+                <c:if test="${staffForm != null}">
+                    <input type="hidden" name="id" value="${staffForm.id}"/>
+                </c:if>
+
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">Full Name *</label>
-                    <input type="text" name="fullName" class="form-control" required placeholder="e.g., Rohan Sharma"/>
+                    <input type="text" name="fullName" value="${staffForm.fullName}" class="form-control" required placeholder="e.g., Rohan Sharma"/>
                 </div>
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">Email ID *</label>
-                    <input type="email" name="email" class="form-control" required placeholder="rohan@municipal.gov.in"/>
+                    <input type="email" name="email" value="${staffForm.email}" class="form-control" required placeholder="rohan@municipal.gov.in"/>
                 </div>
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">Phone</label>
-                    <input type="text" name="phone" class="form-control" maxlength="10" placeholder="9876543210"/>
+                    <input type="text" name="phone" value="${staffForm.phone}" class="form-control" maxlength="10" placeholder="9876543210"/>
                 </div>
                 <div class="col-md-4">
-                    <label class="form-label fw-semibold">Password *</label>
-                    <input type="password" name="password" class="form-control" minlength="6" required placeholder="Min 6 characters"/>
+                    <label class="form-label fw-semibold">
+                        Password ${staffForm != null ? '(Leave blank to keep current)' : '*'}
+                    </label>
+                    <input type="password" name="password" class="form-control"
+                           ${staffForm == null ? 'required minlength="6"' : ''}
+                           placeholder="${staffForm != null ? 'Unchanged unless entered' : 'Min 6 characters'}"/>
                 </div>
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">Role *</label>
                     <select name="role" class="form-select" required>
-                        <option value="ENGINEER">Field Engineer</option>
-                        <option value="SUPERVISOR">Ward Supervisor (Admin)</option>
+                        <option value="ENGINEER" ${staffForm.role == 'ENGINEER' ? 'selected' : ''}>Field Engineer</option>
+                        <option value="SUPERVISOR" ${staffForm.role == 'SUPERVISOR' ? 'selected' : ''}>Ward Supervisor (Admin)</option>
                     </select>
                 </div>
                 <div class="col-md-4">
@@ -55,12 +65,19 @@
                     <select name="wardId" class="form-select">
                         <option value="">-- All Wards / None --</option>
                         <c:forEach var="w" items="${wards}">
-                            <option value="${w.id}">${w.wardCode} - ${w.zoneName}</option>
+                            <option value="${w.id}" ${staffForm.ward != null && staffForm.ward.id == w.id ? 'selected' : ''}>
+                                ${w.wardCode} - ${w.zoneName}
+                            </option>
                         </c:forEach>
                     </select>
                 </div>
-                <div class="col-12">
-                    <button type="submit" class="btn btn-primary">Create Staff Account</button>
+                <div class="col-12 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        ${staffForm != null ? 'Update Staff Account' : 'Create Staff Account'}
+                    </button>
+                    <c:if test="${staffForm != null}">
+                        <a href="${pageContext.request.contextPath}/supervisor/staff" class="btn btn-outline-secondary">Cancel</a>
+                    </c:if>
                 </div>
             </form>
         </div>
@@ -76,6 +93,7 @@
                     <th>Phone</th>
                     <th>Role</th>
                     <th>Assigned Ward</th>
+                    <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
@@ -90,6 +108,16 @@
                                 <span class="badge ${u.role == 'SUPERVISOR' ? 'bg-danger' : 'bg-success'}">${u.role}</span>
                             </td>
                             <td>${u.ward != null ? u.ward.wardCode : 'All / Unassigned'}</td>
+                            <td class="text-nowrap">
+                                <a href="${pageContext.request.contextPath}/supervisor/staff?editId=${u.id}" class="btn btn-sm btn-warning">Edit</a>
+                                <form method="post" action="${pageContext.request.contextPath}/supervisor/staff/${u.id}/delete" class="d-inline"
+                                      onsubmit="return confirm('Delete staff account ${u.fullName}?');">
+                                    <c:if test="${_csrf != null}">
+                                        <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}"/>
+                                    </c:if>
+                                    <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+                                </form>
+                            </td>
                         </tr>
                     </c:if>
                 </c:forEach>

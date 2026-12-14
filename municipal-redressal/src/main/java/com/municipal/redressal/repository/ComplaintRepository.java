@@ -22,12 +22,32 @@ public interface ComplaintRepository extends JpaRepository<Complaint, Long>, Jpa
 
     Page<Complaint> findByCitizenEmailOrderByIdDesc(String email, Pageable pageable);
 
+    @Query("SELECT c FROM Complaint c WHERE c.citizen.email = :email AND " +
+           "(:status IS NULL OR c.status = :status) AND " +
+           "(:keyword IS NULL OR :keyword = '' OR LOWER(c.ticketNo) LIKE LOWER(CONCAT('%', :keyword, '%')) OR LOWER(c.landmark) LIKE LOWER(CONCAT('%', :keyword, '%'))) " +
+           "ORDER BY c.id DESC")
+    Page<Complaint> searchCitizenTickets(@Param("email") String email,
+                                         @Param("status") ComplaintStatus status,
+                                         @Param("keyword") String keyword,
+                                         Pageable pageable);
+
+    @Query("SELECT COUNT(c) > 0 FROM Complaint c WHERE " +
+           "c.citizen.id = :citizenId AND " +
+           "c.ward.id = :wardId AND " +
+           "c.category.id = :categoryId AND " +
+           "LOWER(TRIM(c.landmark)) = LOWER(TRIM(:landmark)) AND " +
+           "c.status IN ('SUBMITTED', 'ASSIGNED', 'IN_PROGRESS')")
+    boolean existsOpenCitizenDuplicate(@Param("citizenId") Long citizenId,
+                                       @Param("wardId") Long wardId,
+                                       @Param("categoryId") Long categoryId,
+                                       @Param("landmark") String landmark);
+
     List<Complaint> findByEngineerIdOrderByIdDesc(Long engineerId);
 
     @Query("SELECT c FROM Complaint c WHERE c.slaDeadline < :now AND c.status NOT IN ('RESOLVED', 'CLOSED')")
     List<Complaint> findOverdueUnresolved(@Param("now") LocalDateTime now);
 
-    // --- Member 3: Supervisor Analytics & Queue Filtering ---
+    // --- Supervisor Analytics & Queue Filtering ---
     long countByStatusNotIn(List<ComplaintStatus> statuses);
 
     long countByStatus(ComplaintStatus status);
@@ -37,20 +57,11 @@ public interface ComplaintRepository extends JpaRepository<Complaint, Long>, Jpa
 
     @Query("SELECT c.category.categoryName, COUNT(c) FROM Complaint c GROUP BY c.category.categoryName")
     List<Object[]> countComplaintsByCategory();
-    
-    @Query("SELECT c FROM Complaint c WHERE c.citizen.email = :email AND " +
-            "(:status IS NULL OR c.status = :status) AND " +
-            "(:keyword IS NULL OR :keyword = '' OR LOWER(c.ticketNo) LIKE LOWER(CONCAT('%', :keyword, '%')) OR LOWER(c.landmark) LIKE LOWER(CONCAT('%', :keyword, '%'))) " +
-            "ORDER BY c.id DESC")
-     Page<Complaint> searchCitizenTickets(@Param("email") String email,
-                                          @Param("status") ComplaintStatus status,
-                                          @Param("keyword") String keyword,
-                                          Pageable pageable);
 
     @Query("SELECT c FROM Complaint c WHERE " +
            "(:status IS NULL OR c.status = :status) AND " +
-           "(:wardId IS NULL OR c.ward.id = :wardId) AND " +
            "(:categoryId IS NULL OR c.category.id = :categoryId) AND " +
+           "(:wardId IS NULL OR c.ward.id = :wardId) AND " +
            "(:overdueOnly = false OR (c.slaDeadline < :now AND c.status NOT IN ('RESOLVED', 'CLOSED'))) " +
            "ORDER BY c.escalated DESC, c.createdAt DESC")
     List<Complaint> findFilteredQueue(@Param("status") ComplaintStatus status,

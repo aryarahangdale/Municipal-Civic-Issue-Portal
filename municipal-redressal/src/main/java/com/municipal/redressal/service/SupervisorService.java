@@ -1,15 +1,17 @@
 package com.municipal.redressal.service;
 
 import com.municipal.redressal.entity.*;
+import com.municipal.redressal.repository.CategoryRepository;
 import com.municipal.redressal.repository.ComplaintRepository;
 import com.municipal.redressal.repository.UserRepository;
+import com.municipal.redressal.repository.WardRepository;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -18,13 +20,19 @@ public class SupervisorService {
 
     private final ComplaintRepository complaintRepo;
     private final UserRepository userRepo;
+    private final WardRepository wardRepo;
+    private final CategoryRepository categoryRepo;
     private final AuditLogService auditLogService;
 
     public SupervisorService(ComplaintRepository complaintRepo,
                              UserRepository userRepo,
+                             WardRepository wardRepo,
+                             CategoryRepository categoryRepo,
                              AuditLogService auditLogService) {
         this.complaintRepo = complaintRepo;
         this.userRepo = userRepo;
+        this.wardRepo = wardRepo;
+        this.categoryRepo = categoryRepo;
         this.auditLogService = auditLogService;
     }
 
@@ -39,26 +47,23 @@ public class SupervisorService {
         List<Complaint> resolvedList = complaintRepo.findAll().stream()
                 .filter(c -> c.getResolvedAt() != null && c.getCreatedAt() != null)
                 .toList();
+        double avgHours = resolvedList.isEmpty() ? 0.0 : resolvedList.stream()
+                .mapToLong(c -> Duration.between(c.getCreatedAt(), c.getResolvedAt()).toHours())
+                .average()
+                .orElse(0.0);
 
-        double avgResolutionHours = resolvedList.isEmpty() ? 0.0 :
-                resolvedList.stream()
-                        .mapToLong(c -> Duration.between(c.getCreatedAt(), c.getResolvedAt()).toHours())
-                        .average()
-                        .orElse(0.0);
-
-        Map<String, Object> metrics = new HashMap<>();
+        Map<String, Object> metrics = new LinkedHashMap<>();
         metrics.put("totalComplaints", complaintRepo.count());
-        metrics.put("escalatedCount", slaBreachCount);
         metrics.put("openCount", openCount);
         metrics.put("pendingReviewCount", pendingReviewCount);
         metrics.put("resolvedCount", resolvedCount);
         metrics.put("slaBreachCount", slaBreachCount);
-        metrics.put("avgResolutionHours", String.format("%.1f", avgResolutionHours));
-        metrics.put("categoryCounts", complaintRepo.countComplaintsByCategory());
+        metrics.put("avgResolutionHours", Math.round(avgHours * 10.0) / 10.0);
+        metrics.put("categoryBreakdown", complaintRepo.countComplaintsByCategory());
         return metrics;
     }
 
-    public List<Complaint> getFilteredComplaints(ComplaintStatus status, Long wardId, Long categoryId, boolean overdueOnly) {
+    public List<Complaint> getFilteredQueue(ComplaintStatus status, Long wardId, Long categoryId, boolean overdueOnly) {
         return complaintRepo.findFilteredQueue(status, wardId, categoryId, overdueOnly, LocalDateTime.now());
     }
 
@@ -67,112 +72,142 @@ public class SupervisorService {
                 .orElseThrow(() -> new IllegalArgumentException("Complaint not found: " + id));
     }
 
-    public List<User> getAvailableEngineers() {
-        return userRepo.findByRole(Role.ENGINEER);
-    }
-
     @Transactional
-    public void assignEngineer(Long complaintId, Long engineerId, Priority priority,
-                               User supervisor, String remarks) {
+    public void assignEngineer(Long complaintId, Long engineerId, Priority priority, User supervisor) {
         requireSupervisor(supervisor);
-        Complaint complaint = getComplaintById(complaintId);
+        Complaint c = getComplaintById(complaintId);
 
-        if (complaint.getStatus() != ComplaintStatus.SUBMITTED && complaint.getStatus() != ComplaintStatus.REOPENED) {
-            throw new IllegalStateException("Engineer can only be assigned when status is SUBMITTED or REOPENED.");
+        if (c.getStatus() != ComplaintStatus.SUBMITTED && c.getStatus() != ComplaintStatus.REOPENED) {
+            throw new IllegalStateException("Engineer can only be assigned when ticket is SUBMITTED or REOPENED.");
         }
-        if (priority == null) {
-            throw new IllegalArgumentException("Please select a priority.");
-        }
+
         User engineer = userRepo.findById(engineerId)
-                .filter(u -> u.getRole() == Role.ENGINEER)
-                .orElseThrow(() -> new IllegalArgumentException("Valid Field Engineer is required."));
+                .orElseThrow(() -> new IllegalArgumentException("Engineer not found."));
+        if (engineer.getRole() != Role.ENGINEER) {
+            throw new IllegalArgumentException("Selected user is not a Field Engineer.");
+        }
 
-        ComplaintStatus oldStatus = complaint.getStatus();
-        complaint.setEngineer(engineer);
-        complaint.setPriority(complaint.isEscalated() ? Priority.CRITICAL : priority);
-        complaint.setStatus(ComplaintStatus.ASSIGNED);
-        complaintRepo.save(complaint);
+        ComplaintStatus old = c.getStatus();
+        c.setEngineer(engineer);
+        c.setPriority(priority);
+        c.setStatus(ComplaintStatus.ASSIGNED);
+        complaintRepo.save(c);
 
-        String note = (remarks != null && !remarks.isBlank())
-                ? remarks
-                : "Assigned to engineer " + engineer.getFullName();
-        auditLogService.record(complaint, supervisor, oldStatus, ComplaintStatus.ASSIGNED, note, null);
+        auditLogService.record(c, supervisor, old, ComplaintStatus.ASSIGNED,
+                "Assigned to engineer " + engineer.getFullName() + " with priority " + priority, null);
     }
 
     @Transactional
-    public void approveResolution(Long complaintId, User supervisor, String remarks) {
+    public void approveResolution(Long complaintId, String remarks, User supervisor) {
         requireSupervisor(supervisor);
-        Complaint complaint = getComplaintById(complaintId);
+        Complaint c = getComplaintById(complaintId);
 
-        if (complaint.getStatus() != ComplaintStatus.PENDING_SUPERVISOR_REVIEW) {
+        if (c.getStatus() != ComplaintStatus.PENDING_SUPERVISOR_REVIEW) {
             throw new IllegalStateException("Only tickets in PENDING_SUPERVISOR_REVIEW can be approved.");
         }
 
-        complaint.setStatus(ComplaintStatus.RESOLVED);
-        complaint.setResolvedAt(LocalDateTime.now());
-        complaintRepo.save(complaint);
+        ComplaintStatus old = c.getStatus();
+        c.setStatus(ComplaintStatus.RESOLVED);
+        c.setResolvedAt(LocalDateTime.now());
+        complaintRepo.save(c);
 
-        String note = (remarks != null && !remarks.isBlank()) ? remarks : "Supervisor verified repair and approved resolution.";
-        auditLogService.record(complaint, supervisor, ComplaintStatus.PENDING_SUPERVISOR_REVIEW, ComplaintStatus.RESOLVED, note, null);
+        auditLogService.record(c, supervisor, old, ComplaintStatus.RESOLVED,
+                (remarks == null || remarks.isBlank()) ? "Resolution verified and approved by supervisor." : remarks.trim(), null);
     }
 
     @Transactional
-    public void rejectResolution(Long complaintId, User supervisor, String reason) {
+    public void rejectResolution(Long complaintId, String remarks, User supervisor) {
         requireSupervisor(supervisor);
-        if (reason == null || reason.isBlank()) {
-            throw new IllegalArgumentException("A rejection reason is mandatory when marking a ticket NOT_RESOLVED.");
-        }
-        Complaint complaint = getComplaintById(complaintId);
+        Complaint c = getComplaintById(complaintId);
 
-        if (complaint.getStatus() != ComplaintStatus.PENDING_SUPERVISOR_REVIEW) {
+        if (c.getStatus() != ComplaintStatus.PENDING_SUPERVISOR_REVIEW) {
             throw new IllegalStateException("Only tickets in PENDING_SUPERVISOR_REVIEW can be rejected.");
         }
 
-        complaint.setStatus(ComplaintStatus.NOT_RESOLVED);
-        complaintRepo.save(complaint);
+        ComplaintStatus old = c.getStatus();
+        c.setStatus(ComplaintStatus.NOT_RESOLVED);
+        complaintRepo.save(c);
 
-        auditLogService.record(complaint, supervisor, ComplaintStatus.PENDING_SUPERVISOR_REVIEW, ComplaintStatus.NOT_RESOLVED, reason.trim(), null);
+        auditLogService.record(c, supervisor, old, ComplaintStatus.NOT_RESOLVED,
+                (remarks == null || remarks.isBlank()) ? "Marked NOT_RESOLVED by supervisor." : remarks.trim(), null);
     }
 
     @Transactional
-    public void closeComplaint(Long complaintId, User supervisor, String remarks) {
+    public void reopenComplaint(Long complaintId, String remarks, User supervisor) {
         requireSupervisor(supervisor);
-        Complaint complaint = getComplaintById(complaintId);
+        Complaint c = getComplaintById(complaintId);
 
-        if (complaint.getStatus() != ComplaintStatus.RESOLVED) {
-            throw new IllegalStateException("Only RESOLVED tickets can be closed.");
+        if (c.getStatus() != ComplaintStatus.PENDING_SUPERVISOR_REVIEW && c.getStatus() != ComplaintStatus.NOT_RESOLVED) {
+            throw new IllegalStateException("Only PENDING_SUPERVISOR_REVIEW or NOT_RESOLVED tickets can be reopened.");
         }
 
-        complaint.setStatus(ComplaintStatus.CLOSED);
-        complaintRepo.save(complaint);
+        ComplaintStatus old = c.getStatus();
+        c.setStatus(ComplaintStatus.REOPENED);
+        complaintRepo.save(c);
 
-        String note = (remarks != null && !remarks.isBlank()) ? remarks : "Complaint closed by supervisor.";
-        auditLogService.record(complaint, supervisor, ComplaintStatus.RESOLVED, ComplaintStatus.CLOSED, note, null);
+        auditLogService.record(c, supervisor, old, ComplaintStatus.REOPENED,
+                (remarks == null || remarks.isBlank()) ? "Complaint reopened for further field action." : remarks.trim(), null);
     }
 
     @Transactional
-    public void reopenComplaint(Long complaintId, User supervisor, String reason) {
+    public void closeComplaint(Long complaintId, String remarks, User supervisor) {
         requireSupervisor(supervisor);
-        if (reason == null || reason.isBlank()) {
-            throw new IllegalArgumentException("A reopen reason is mandatory.");
-        }
-        Complaint complaint = getComplaintById(complaintId);
+        Complaint c = getComplaintById(complaintId);
 
-        if (complaint.getStatus() != ComplaintStatus.RESOLVED && complaint.getStatus() != ComplaintStatus.CLOSED) {
-            throw new IllegalStateException("Only RESOLVED or CLOSED tickets can be reopened.");
+        if (c.getStatus() != ComplaintStatus.RESOLVED && c.getStatus() != ComplaintStatus.PENDING_SUPERVISOR_REVIEW) {
+            throw new IllegalStateException("Ticket must be RESOLVED or PENDING_SUPERVISOR_REVIEW to close.");
         }
 
-        ComplaintStatus oldStatus = complaint.getStatus();
-        complaint.setStatus(ComplaintStatus.REOPENED);
-        complaint.setResolvedAt(null);
-        complaintRepo.save(complaint);
+        ComplaintStatus old = c.getStatus();
+        c.setStatus(ComplaintStatus.CLOSED);
+        if (c.getResolvedAt() == null) {
+            c.setResolvedAt(LocalDateTime.now());
+        }
+        complaintRepo.save(c);
 
-        auditLogService.record(complaint, supervisor, oldStatus, ComplaintStatus.REOPENED, reason.trim(), null);
+        auditLogService.record(c, supervisor, old, ComplaintStatus.CLOSED,
+                (remarks == null || remarks.isBlank()) ? "Ticket closed by supervisor." : remarks.trim(), null);
+    }
+
+    @Transactional
+    public void updateComplaintDetails(Long complaintId,
+                                       Long wardId,
+                                       Long categoryId,
+                                       String landmark,
+                                       String description,
+                                       Priority priority,
+                                       User supervisor) {
+        requireSupervisor(supervisor);
+        Complaint c = getComplaintById(complaintId);
+
+        Ward ward = wardRepo.findById(wardId)
+                .orElseThrow(() -> new IllegalArgumentException("Invalid ward selected."));
+        Category category = categoryRepo.findById(categoryId)
+                .orElseThrow(() -> new IllegalArgumentException("Invalid category selected."));
+
+        c.setWard(ward);
+        c.setCategory(category);
+        c.setLandmark(landmark.trim());
+        c.setDescription(description.trim());
+        c.setPriority(priority);
+        complaintRepo.save(c);
+
+        auditLogService.record(c, supervisor, c.getStatus(), c.getStatus(),
+                "Complaint details updated by supervisor.", null);
+    }
+
+    @Transactional
+    public void deleteComplaint(Long complaintId, User supervisor) {
+        requireSupervisor(supervisor);
+        if (!complaintRepo.existsById(complaintId)) {
+            throw new IllegalArgumentException("Complaint not found: " + complaintId);
+        }
+        complaintRepo.deleteById(complaintId);
     }
 
     private void requireSupervisor(User user) {
         if (user == null || user.getRole() != Role.SUPERVISOR) {
-            throw new AccessDeniedException("Only a Ward Supervisor can perform this action.");
+            throw new AccessDeniedException("Only Ward Supervisors can perform this action.");
         }
     }
 }

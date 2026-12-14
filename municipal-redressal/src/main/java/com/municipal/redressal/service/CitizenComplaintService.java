@@ -51,13 +51,20 @@ public class CitizenComplaintService {
         Category category = categoryRepo.findById(dto.getCategoryId())
                 .orElseThrow(() -> new IllegalArgumentException("Invalid category selected."));
 
+        if (complaintRepo.existsOpenCitizenDuplicate(
+                citizen.getId(), ward.getId(), category.getId(), dto.getLandmark())) {
+            throw new IllegalStateException(
+                    "Duplicate complaint blocked: You already have an active ticket (SUBMITTED, ASSIGNED, or IN_PROGRESS) for this Ward, Category, and Landmark.");
+        }
+
         String photoPath = null;
         if (dto.getPhoto() != null && !dto.getPhoto().isEmpty()) {
             photoPath = fileUploadService.storeImage(dto.getPhoto());
         }
 
         LocalDateTime now = LocalDateTime.now();
-        String ticketNo = "TKT-" + Year.now().getValue() + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+        String ticketNo = "TKT-" + Year.now().getValue() + "-"
+                + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
 
         Complaint c = new Complaint();
         c.setTicketNo(ticketNo);
@@ -73,12 +80,13 @@ public class CitizenComplaintService {
         c.setEscalated(false);
 
         Complaint saved = complaintRepo.save(c);
+
         auditLogService.record(saved, citizen, null, ComplaintStatus.SUBMITTED,
                 "Complaint submitted by citizen.", photoPath);
+
         return saved;
     }
 
-    
     public Page<Complaint> getCitizenTickets(String email, ComplaintStatus status, String keyword, int page, int size) {
         String cleanKeyword = (keyword != null && !keyword.isBlank()) ? keyword.trim() : null;
         return complaintRepo.searchCitizenTickets(email, status, cleanKeyword, PageRequest.of(page, size));

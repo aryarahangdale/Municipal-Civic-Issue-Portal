@@ -67,7 +67,7 @@ public class MasterDataService {
         categoryRepo.deleteById(id);
     }
 
-    // --- Staff (Engineer & Supervisor) Management ---
+    // --- Staff (Engineer & Supervisor) CRUD ---
     public List<User> getStaffUsers() {
         List<User> staff = new ArrayList<>();
         staff.addAll(userRepo.findByRole(Role.ENGINEER));
@@ -75,29 +75,67 @@ public class MasterDataService {
         return staff;
     }
 
-    public User createStaffUser(String fullName,
-                                String email,
-                                String phone,
-                                String rawPassword,
-                                Role role,
-                                Long wardId) {
-        String cleanEmail = email.trim().toLowerCase();
-        if (userRepo.findByEmail(cleanEmail).isPresent()) {
-            throw new IllegalArgumentException("Email is already registered.");
+    public User getStaffById(Long id) {
+        User user = userRepo.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Staff member not found: " + id));
+        if (user.getRole() == Role.CITIZEN) {
+            throw new IllegalArgumentException("Cannot edit citizen accounts from staff management.");
         }
+        return user;
+    }
+
+    public User saveStaffUser(Long id,
+                              String fullName,
+                              String email,
+                              String phone,
+                              String rawPassword,
+                              Role role,
+                              Long wardId) {
         if (role == Role.CITIZEN) {
             throw new IllegalArgumentException("Citizens must register via the public sign-up page.");
         }
 
-        User user = new User();
+        String cleanEmail = email.trim().toLowerCase();
+        User user;
+
+        if (id != null) {
+            user = getStaffById(id);
+            userRepo.findByEmail(cleanEmail).ifPresent(existing -> {
+                if (!existing.getId().equals(id)) {
+                    throw new IllegalArgumentException("Email is already used by another account.");
+                }
+            });
+            if (rawPassword != null && !rawPassword.isBlank()) {
+                if (rawPassword.length() < 6) {
+                    throw new IllegalArgumentException("Password must be at least 6 characters.");
+                }
+                user.setPasswordHash(passwordEncoder.encode(rawPassword));
+            }
+        } else {
+            if (userRepo.findByEmail(cleanEmail).isPresent()) {
+                throw new IllegalArgumentException("Email is already registered.");
+            }
+            if (rawPassword == null || rawPassword.length() < 6) {
+                throw new IllegalArgumentException("Password must be at least 6 characters.");
+            }
+            user = new User();
+            user.setPasswordHash(passwordEncoder.encode(rawPassword));
+        }
+
         user.setFullName(fullName.trim());
         user.setEmail(cleanEmail);
         user.setPhone(phone != null ? phone.trim() : "");
-        user.setPasswordHash(passwordEncoder.encode(rawPassword));
         user.setRole(role);
-        if (wardId != null) {
-            user.setWard(getWardById(wardId));
-        }
+        user.setWard(wardId != null ? getWardById(wardId) : null);
+
         return userRepo.save(user);
+    }
+
+    public void deleteStaffUser(Long id, String currentUserEmail) {
+        User user = getStaffById(id);
+        if (user.getEmail().equalsIgnoreCase(currentUserEmail)) {
+            throw new IllegalArgumentException("You cannot delete your own currently logged-in account.");
+        }
+        userRepo.deleteById(id);
     }
 }
