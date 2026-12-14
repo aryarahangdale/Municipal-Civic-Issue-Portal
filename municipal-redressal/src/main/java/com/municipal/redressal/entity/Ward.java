@@ -3,9 +3,15 @@ package com.municipal.redressal.entity;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 @Entity
 @Table(name = "wards")
+@Getter
+@Setter
+@NoArgsConstructor
 public class Ward {
 
     @Id
@@ -22,17 +28,8 @@ public class Ward {
     @Column(name = "zone_name", nullable = false)
     private String zoneName;
 
-    public Ward() {}
-
     public Ward(String wardCode, String zoneName) {
         this.wardCode = wardCode;
         this.zoneName = zoneName;
     }
-
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
-    public String getWardCode() { return wardCode; }
-    public void setWardCode(String wardCode) { this.wardCode = wardCode; }
-    public String getZoneName() { return zoneName; }
-    public void setZoneName(String zoneName) { this.zoneName = zoneName; }
 }

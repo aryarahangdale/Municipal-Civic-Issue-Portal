@@ -3,8 +3,10 @@ package com.municipal.redressal.dto;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import lombok.Data;
 import org.springframework.web.multipart.MultipartFile;
 
+@Data
 public class ComplaintDTO {
 
     @NotNull(message = "Ward is required")
@@ -22,15 +24,4 @@ public class ComplaintDTO {
     private String description;
 
     private MultipartFile photo;
-
-    public Long getWardId() { return wardId; }
-    public void setWardId(Long wardId) { this.wardId = wardId; }
-    public Long getCategoryId() { return categoryId; }
-    public void setCategoryId(Long categoryId) { this.categoryId = categoryId; }
-    public String getLandmark() { return landmark; }
-    public void setLandmark(String landmark) { this.landmark = landmark; }
-    public String getDescription() { return description; }
-    public void setDescription(String description) { this.description = description; }
-    public MultipartFile getPhoto() { return photo; }
-    public void setPhoto(MultipartFile photo) { this.photo = photo; }
 }
