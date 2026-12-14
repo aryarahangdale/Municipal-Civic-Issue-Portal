@@ -10,6 +10,8 @@ target/
 .idea/
 *.iml
 .vscode/
+.postman/
+postman/
 
 # Local uploaded photos, logs, and secrets
 uploads/

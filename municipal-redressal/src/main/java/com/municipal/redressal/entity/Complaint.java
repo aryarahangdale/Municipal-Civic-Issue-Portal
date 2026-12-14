@@ -44,8 +44,9 @@ public class Complaint {
     @Column(nullable = false)
     private ComplaintStatus status;
 
+    
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(name = "priority", nullable = true)
     private Priority priority;
 
     private LocalDateTime slaDeadline;

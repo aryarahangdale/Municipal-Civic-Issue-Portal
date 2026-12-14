@@ -44,8 +44,20 @@ public class SupervisorController {
     }
 
     @GetMapping("/dashboard")
-    public String dashboard(Model model) {
+    public String dashboard(@RequestParam(required = false) ComplaintStatus status,
+                            @RequestParam(required = false) Long wardId,
+                            @RequestParam(required = false) Long categoryId,
+                            @RequestParam(defaultValue = "false") boolean overdueOnly,
+                            Model model) {
         model.addAllAttributes(supervisorService.getDashboardMetrics());
+        model.addAttribute("complaints", supervisorService.getFilteredComplaints(status, wardId, categoryId, overdueOnly));
+        model.addAttribute("statuses", ComplaintStatus.values());
+        model.addAttribute("wards", wardRepo.findAll());
+        model.addAttribute("categories", categoryRepo.findAll());
+        model.addAttribute("selectedStatus", status);
+        model.addAttribute("selectedWardId", wardId);
+        model.addAttribute("selectedCategoryId", categoryId);
+        model.addAttribute("overdueOnly", overdueOnly);
         return "supervisor/dashboard";
     }
 

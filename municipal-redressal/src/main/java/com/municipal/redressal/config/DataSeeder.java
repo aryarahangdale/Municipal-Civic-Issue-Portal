@@ -1,24 +1,33 @@
 package com.municipal.redressal.config;
 
-import com.municipal.redressal.entity.*;
-import com.municipal.redressal.repository.*;
+import com.municipal.redressal.entity.Category;
+import com.municipal.redressal.entity.Role;
+import com.municipal.redressal.entity.User;
+import com.municipal.redressal.entity.Ward;
+import com.municipal.redressal.repository.CategoryRepository;
+import com.municipal.redressal.repository.UserRepository;
+import com.municipal.redressal.repository.WardRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+import java.util.UUID;
+
 @Component
 public class DataSeeder implements CommandLineRunner {
 
-    private final UserRepository userRepo;
     private final WardRepository wardRepo;
     private final CategoryRepository categoryRepo;
+    private final UserRepository userRepo;
     private final PasswordEncoder passwordEncoder;
 
-    public DataSeeder(UserRepository userRepo, WardRepository wardRepo,
-                      CategoryRepository categoryRepo, PasswordEncoder passwordEncoder) {
-        this.userRepo = userRepo;
+    public DataSeeder(WardRepository wardRepo,
+                      CategoryRepository categoryRepo,
+                      UserRepository userRepo,
+                      PasswordEncoder passwordEncoder) {
         this.wardRepo = wardRepo;
         this.categoryRepo = categoryRepo;
+        this.userRepo = userRepo;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -37,41 +46,16 @@ public class DataSeeder implements CommandLineRunner {
             categoryRepo.save(new Category("Missed Waste Collection", 24));
         }
 
-        if (userRepo.count() == 0) {
-            Ward w1 = wardRepo.findByWardCode("W-01").orElseThrow();
-
-            User citizen = new User();
-            citizen.setFullName("Aarav Citizen");
-            citizen.setEmail("citizen@test.com");
-            citizen.setPhone("9876543210");
-            citizen.setPasswordHash(passwordEncoder.encode("pass123"));
-            citizen.setRole(Role.CITIZEN);
-            userRepo.save(citizen);
-
-            User supervisor = new User();
-            supervisor.setFullName("Priya Supervisor");
-            supervisor.setEmail("supervisor@test.com");
-            supervisor.setPhone("9876543211");
-            supervisor.setPasswordHash(passwordEncoder.encode("pass123"));
-            supervisor.setRole(Role.SUPERVISOR);
-            supervisor.setWard(w1);
-            userRepo.save(supervisor);
-
-            User engineer = new User();
-            engineer.setFullName("Rohan Engineer");
-            engineer.setEmail("engineer@test.com");
-            engineer.setPhone("9876543212");
-            engineer.setPasswordHash(passwordEncoder.encode("pass123"));
-            engineer.setRole(Role.ENGINEER);
-            engineer.setWard(w1);
-            userRepo.save(engineer);
-
-            User systemUser = new User();
-            systemUser.setFullName("SLA System Escalator");
-            systemUser.setEmail("system@local");
-            systemUser.setPasswordHash(passwordEncoder.encode("system123"));
-            systemUser.setRole(Role.SUPERVISOR);
-            userRepo.save(systemUser);
+        // Internal actor required by SlaEscalationScheduler (cannot log in manually)
+        if (userRepo.findByEmail("system@local").isEmpty()) {
+            User systemActor = new User();
+            systemActor.setEmail("system@local");
+            systemActor.setFullName("SLA Escalation System");
+            systemActor.setPhone("0000000000");
+            systemActor.setPasswordHash(passwordEncoder.encode(UUID.randomUUID().toString()));
+            systemActor.setRole(Role.SUPERVISOR);
+            systemActor.setWard(null);
+            userRepo.save(systemActor);
         }
     }
 }
